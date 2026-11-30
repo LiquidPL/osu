@@ -94,6 +94,18 @@ namespace osu.Game.Tests.Visual.RankedPlay
         }
 
         [Test]
+        public void TestRatingConfidence()
+        {
+            AddStep("set to 1500", () => progressBar.UpdateState(new MatchmakingUserStats(1500, 50, 10)));
+            AddStep("set sigma to 150", () => progressBar.UpdateState(new MatchmakingUserStats(1500, 150, null)));
+            AddStep("set sigma to 140", () => progressBar.UpdateState(new MatchmakingUserStats(1500, 140, null)));
+            AddStep("set sigma to 125", () => progressBar.UpdateState(new MatchmakingUserStats(1500, 125, null)));
+            AddStep("set sigma to 105", () => progressBar.UpdateState(new MatchmakingUserStats(1500, 105, null)));
+            AddStep("set sigma to 100", () => progressBar.UpdateState(new MatchmakingUserStats(1500, 100, null)));
+            AddStep("set sigma to 90", () => progressBar.UpdateState(new MatchmakingUserStats(1500, 90, 100)));
+        }
+
+        [Test]
         public void TestUpdateDivisions()
         {
             float originalLength = 0;

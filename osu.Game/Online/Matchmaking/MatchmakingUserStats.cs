@@ -11,7 +11,7 @@ namespace osu.Game.Online.Matchmaking
         public int Rating { get; init; } = Rating;
 
         /// <summary>
-        /// The user's current sigma (rank uncertainty) value.
+        /// The user's current sigma (rating uncertainty) value.
         /// </summary>
         public double Sigma { get; init; } = Sigma;
 

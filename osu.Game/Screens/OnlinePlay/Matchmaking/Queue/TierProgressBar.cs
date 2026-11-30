@@ -93,6 +93,8 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
         private readonly FillFlowContainer<Segment> segmentFlow;
         private readonly RatingToNextDivisionDisplay nextDivDisplay;
 
+        private readonly RankCalibrationProgressBar calibrationProgressBar;
+
         private readonly LayoutValue layout = new LayoutValue(Invalidation.DrawSize);
 
         public TierProgressBar()
@@ -123,18 +125,22 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                 },
                 segmentWindow = new Container
                 {
+                    Alpha = 0,
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y,
                     Masking = true,
-                    Children = new Drawable[]
+                    Child = segmentFlow = new FillFlowContainer<Segment>
                     {
-                        segmentFlow = new FillFlowContainer<Segment>
-                        {
-                            AutoSizeAxes = Axes.Both,
-                            Padding = new MarginPadding { Top = 10 },
-                            Direction = FillDirection.Horizontal,
-                        },
+                        AutoSizeAxes = Axes.Both,
+                        Padding = new MarginPadding { Top = 10 },
+                        Direction = FillDirection.Horizontal,
                     },
+                },
+                calibrationProgressBar = new RankCalibrationProgressBar
+                {
+                    Alpha = 0,
+                    RelativeSizeAxes = Axes.X,
+                    CurrentState = { BindTarget = currentState },
                 },
                 nextDivDisplay = new RatingToNextDivisionDisplay
                 {
@@ -177,6 +183,20 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
             currentState.Value = InitialState ?? new MatchmakingUserStats(Divisions[0].StartRating, 150, null);
             currentRatingInstantaneous.Value = currentState.Value.Rating;
 
+            currentState.BindValueChanged(_ =>
+            {
+                if (currentState.Value.Rank != null)
+                {
+                    segmentWindow.FadeIn(200, Easing.OutQuint);
+                    calibrationProgressBar.FadeOut(200, Easing.OutQuint);
+                }
+                else
+                {
+                    segmentWindow.FadeOut(200, Easing.OutQuint);
+                    calibrationProgressBar.FadeIn(200, Easing.OutQuint);
+                }
+            });
+
             updateSegmentSizes();
         }
 
@@ -208,7 +228,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
 
             var nextDivDisplayTransform = nextDivDisplay.FadeOut(100, next_div_display_fade);
 
-            if (currentState.Value.Rating >= Divisions.First(d => d.Tier == RankingTier.Lustrous).StartRating)
+            if (currentState.Value.Rating >= Divisions.First(d => d.Tier == RankingTier.Lustrous).StartRating || currentState.Value.Rank == null)
                 return;
 
             nextDivDisplayTransform
