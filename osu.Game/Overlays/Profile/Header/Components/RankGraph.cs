@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions.LocalisationExtensions;
 using osu.Game.Resources.Localisation.Web;
@@ -16,6 +17,12 @@ namespace osu.Game.Overlays.Profile.Header.Components
         private const int ranked_days = 88;
 
         public readonly Bindable<UserStatistics?> Statistics = new Bindable<UserStatistics?>();
+
+        [BackgroundDependencyLoader]
+        private void load()
+        {
+            Placeholder = UsersStrings.ShowExtraUnranked;
+        }
 
         protected override void LoadComplete()
         {
