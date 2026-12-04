@@ -108,6 +108,16 @@ namespace osu.Game.Graphics
             }
         }
 
+        public static Color4 ForAccuracy(double accuracy) => ForRank(accuracy switch
+        {
+            1 => ScoreRank.X,
+            >= 0.9 => ScoreRank.S,
+            >= 0.8 => ScoreRank.A,
+            >= 0.7 => ScoreRank.B,
+            >= 0.6 => ScoreRank.C,
+            _ => ScoreRank.D,
+        });
+
         /// <summary>
         /// Retrieves the colour for a <see cref="HitResult"/>.
         /// </summary>

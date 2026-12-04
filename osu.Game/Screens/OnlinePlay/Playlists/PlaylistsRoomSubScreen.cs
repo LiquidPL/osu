@@ -131,7 +131,7 @@ namespace osu.Game.Screens.OnlinePlay.Playlists
         private PlaylistsRoomUpdater roomUpdater = null!;
         private PlaylistsRoomSettingsOverlay settingsOverlay = null!;
 
-        private MatchLeaderboard leaderboard = null!;
+        private PlaylistsLeaderboard leaderboard = null!;
         private FillFlowContainer progressSection = null!;
         private DrawableRoomPlaylist drawablePlaylist = null!;
 
@@ -287,7 +287,6 @@ namespace osu.Game.Screens.OnlinePlay.Playlists
                                                                     {
                                                                         new Dimension(GridSizeMode.AutoSize),
                                                                         new Dimension(GridSizeMode.AutoSize),
-                                                                        new Dimension(GridSizeMode.AutoSize),
                                                                     },
                                                                     Content = new[]
                                                                     {
@@ -328,11 +327,7 @@ namespace osu.Game.Screens.OnlinePlay.Playlists
                                                                         },
                                                                         new Drawable[]
                                                                         {
-                                                                            new SectionHeader(OnlinePlayStrings.PlaylistLeaderboard)
-                                                                        },
-                                                                        new Drawable[]
-                                                                        {
-                                                                            leaderboard = new MatchLeaderboard(room)
+                                                                            leaderboard = new PlaylistsLeaderboard(room)
                                                                             {
                                                                                 RelativeSizeAxes = Axes.Both
                                                                             },
