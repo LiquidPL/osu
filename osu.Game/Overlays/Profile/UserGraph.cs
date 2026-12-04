@@ -41,10 +41,10 @@ namespace osu.Game.Overlays.Profile
             init => container.Padding = value;
         }
 
-        public LocalisableString Placeholder
+        protected LocalisableString Placeholder
         {
             get => placeholder.Text;
-            init => placeholder.Text = value;
+            set => placeholder.Text = value;
         }
 
         private readonly Container container;

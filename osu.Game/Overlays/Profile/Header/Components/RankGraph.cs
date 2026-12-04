@@ -17,6 +17,11 @@ namespace osu.Game.Overlays.Profile.Header.Components
 
         public readonly Bindable<UserStatistics?> Statistics = new Bindable<UserStatistics?>();
 
+        public RankGraph()
+        {
+            Placeholder = UsersStrings.ShowExtraUnranked;
+        }
+
         protected override void LoadComplete()
         {
             base.LoadComplete();

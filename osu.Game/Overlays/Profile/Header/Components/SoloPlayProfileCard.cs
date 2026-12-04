@@ -106,7 +106,6 @@ namespace osu.Game.Overlays.Profile.Header.Components
                     {
                         RelativeSizeAxes = Axes.Both,
                         GraphPadding = new MarginPadding { Vertical = 10, Right = 15 },
-                        Placeholder = UsersStrings.ShowExtraUnranked,
                     },
                 },
             };
