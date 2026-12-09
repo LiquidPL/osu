@@ -18,6 +18,18 @@ namespace osu.Game.Online.Matchmaking
         public int[] UsersInQueue { get; set; } = [];
 
         /// <summary>
+        /// A total number of users in the lobby.
+        /// </summary>
+        [Key(6)]
+        public int UsersInQueueCount { get; set; }
+
+        /// <summary>
+        /// Number of all currently ongoing matches for this lobby.
+        /// </summary>
+        [Key(7)]
+        public int OngoingMatches { get; set; }
+
+        /// <summary>
         /// The distribution of user ratings in the lobby.
         /// </summary>
         [Key(1)]
