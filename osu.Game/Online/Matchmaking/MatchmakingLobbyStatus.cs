@@ -18,6 +18,18 @@ namespace osu.Game.Online.Matchmaking
         public int[] UsersInQueue { get; set; } = [];
 
         /// <summary>
+        /// A total number of users in the lobby.
+        /// </summary>
+        [Key(15)]
+        public int UsersInQueueCount { get; set; }
+
+        /// <summary>
+        /// Number of all currently ongoing matches for this lobby.
+        /// </summary>
+        [Key(16)]
+        public int OngoingMatches { get; set; }
+
+        /// <summary>
         /// The distribution of user ratings in the lobby.
         /// </summary>
         [Key(1)]
@@ -46,5 +58,11 @@ namespace osu.Game.Online.Matchmaking
         /// </summary>
         [Key(5)]
         public int? UserRank { get; set; }
+
+        /// <summary>
+        /// The current user's highest achieved rating for this lobby/matchmaking pool.
+        /// </summary>
+        [Key(6)]
+        public int? UserPeakRating { get; set; }
     }
 }
