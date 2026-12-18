@@ -378,6 +378,7 @@ namespace osu.Game.Screens.RankingV2
         public ScreenFooterContent CreateFooterContent()
         {
             return ScreenFooterContent.Argon(
+                colourProvider,
                 leftButtons: () => CreateLeftButtons(colours),
                 rightButtons: createRightButtons);
         }

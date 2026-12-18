@@ -441,7 +441,7 @@ namespace osu.Game.Screens.Edit.Submission
 
         private void allowExit()
         {
-            FooterContent.Value = ScreenFooterContent.Argon();
+            FooterContent.Value = ScreenFooterContent.Argon(colourProvider);
         }
 
         protected override void Update()

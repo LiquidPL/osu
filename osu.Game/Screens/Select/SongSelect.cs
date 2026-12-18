@@ -176,7 +176,7 @@ namespace osu.Game.Screens.Select
 
         protected SongSelect()
         {
-            FooterContent.Value = ScreenFooterContent.Argon(leftButtons: CreateFooterButtons);
+            FooterContent.Value = ScreenFooterContent.Argon(colourProvider, leftButtons: CreateFooterButtons);
         }
 
         [BackgroundDependencyLoader]

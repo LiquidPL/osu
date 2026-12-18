@@ -25,6 +25,8 @@ namespace osu.Game.Tests.Visual.UserInterface
 {
     public partial class TestSceneScreenFooter : ScreenTestScene
     {
+        private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Blue);
+
         [Resolved]
         private OsuColour colours { get; set; } = null!;
 
@@ -36,7 +38,7 @@ namespace osu.Game.Tests.Visual.UserInterface
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(
+                    Value = ScreenFooterContent.Argon(colourProvider,
                         leftButtons: () => new[]
                         {
                             new ScreenFooterButton { Text = "Button 1", Action = () => { } },
@@ -75,7 +77,7 @@ namespace osu.Game.Tests.Visual.UserInterface
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(
+                    Value = ScreenFooterContent.Argon(colourProvider,
                         leftButtons: () => new[]
                         {
                             new ScreenFooterButton { Text = "Button 1", Action = () => { } },
@@ -118,7 +120,7 @@ namespace osu.Game.Tests.Visual.UserInterface
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(allowBackButton: allowed),
+                    Value = ScreenFooterContent.Argon(colourProvider, allowBackButton: allowed),
                 },
             }));
 
@@ -133,7 +135,7 @@ namespace osu.Game.Tests.Visual.UserInterface
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(
+                    Value = ScreenFooterContent.Argon(colourProvider,
                         leftButtons: () => new[]
                         {
                             new ScreenFooterButton { Text = "Button 1", Action = () => { } },
@@ -166,7 +168,7 @@ namespace osu.Game.Tests.Visual.UserInterface
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(
+                    Value = ScreenFooterContent.Argon(colourProvider,
                         leftButtons: () => new[]
                         {
                             new ScreenFooterButton { Text = "Button 4", Action = () => { } },
@@ -209,7 +211,7 @@ namespace osu.Game.Tests.Visual.UserInterface
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(() => new[]
+                    Value = ScreenFooterContent.Argon(colourProvider, () => new[]
                     {
                         new ScreenFooterButton { Text = "Button 1", Action = () => { } },
                         new ScreenFooterButton { Text = "Button 2", Action = () => { } },
@@ -247,6 +249,7 @@ namespace osu.Game.Tests.Visual.UserInterface
                     FooterContent =
                     {
                         Value = ScreenFooterContent.Argon(
+                            colourProvider,
                             leftButtons: () => new[]
                             {
                                 new ScreenFooterButton(overlay)
@@ -311,6 +314,7 @@ namespace osu.Game.Tests.Visual.UserInterface
                     FooterContent =
                     {
                         Value = ScreenFooterContent.Argon(
+                            colourProvider,
                             leftButtons: () => new[]
                             {
                                 new ScreenFooterButton(overlay)
@@ -389,7 +393,7 @@ namespace osu.Game.Tests.Visual.UserInterface
                     SecondOverlay = secondOverlay,
                     FooterContent =
                     {
-                        Value = ScreenFooterContent.Argon(() => new[]
+                        Value = ScreenFooterContent.Argon(colourProvider, () => new[]
                         {
                             new ScreenFooterButton(overlay)
                             {
@@ -444,7 +448,7 @@ namespace osu.Game.Tests.Visual.UserInterface
                     Overlay = overlay,
                     FooterContent =
                     {
-                        Value = ScreenFooterContent.Argon(() => new[]
+                        Value = ScreenFooterContent.Argon(colourProvider, () => new[]
                         {
                             new ScreenFooterButton(overlay)
                             {
@@ -494,7 +498,7 @@ namespace osu.Game.Tests.Visual.UserInterface
                 {
                     FooterContent =
                     {
-                        Value = ScreenFooterContent.Argon(() => new[]
+                        Value = ScreenFooterContent.Argon(colourProvider, () => new[]
                         {
                             new ScreenFooterButton
                             {
@@ -556,14 +560,14 @@ namespace osu.Game.Tests.Visual.UserInterface
             private IDisposable? secondOverlayRegistration;
 
             [Cached]
-            private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Blue);
+            protected readonly OverlayColourProvider ColourProvider = new OverlayColourProvider(OverlayColourScheme.Blue);
 
             [Resolved]
             private IOverlayManager? overlayManager { get; set; }
 
             public TestScreen()
             {
-                FooterContent.Value = ScreenFooterContent.Argon();
+                FooterContent.Value = ScreenFooterContent.Argon(ColourProvider);
             }
 
             [BackgroundDependencyLoader]
@@ -597,7 +601,7 @@ namespace osu.Game.Tests.Visual.UserInterface
 
             public TestScreenWithTwoContentChanges()
             {
-                FooterContent.Value = ScreenFooterContent.Argon(() =>
+                FooterContent.Value = ScreenFooterContent.Argon(ColourProvider, () =>
                 [
                     new ScreenFooterButton { Text = "First", Action = () => { } }
                 ]);
@@ -606,7 +610,7 @@ namespace osu.Game.Tests.Visual.UserInterface
             [BackgroundDependencyLoader]
             private void load()
             {
-                FooterContent.Value = ScreenFooterContent.Argon(() =>
+                FooterContent.Value = ScreenFooterContent.Argon(ColourProvider, () =>
                 [
                     new ScreenFooterButton { Text = "Second", Action = () => { } }
                 ]);

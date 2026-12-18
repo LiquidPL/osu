@@ -173,7 +173,7 @@ namespace osu.Game.Tests.Visual.Multiplayer
 
             public TestFreeModSelectOverlayScreen()
             {
-                FooterContent.Value = ScreenFooterContent.Argon(createFooterButtons);
+                FooterContent.Value = ScreenFooterContent.Argon(colourProvider, createFooterButtons);
             }
 
             [BackgroundDependencyLoader]

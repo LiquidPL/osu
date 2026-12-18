@@ -83,7 +83,10 @@ namespace osu.Game.Screens.Footer
                 return;
             }
 
-            footerContent.BindTo(osuScreen.FooterContent);
+            if (osuScreen.IsLoaded)
+                footerContent.BindTo(osuScreen.FooterContent);
+            else
+                osuScreen.OnLoadComplete += _ => footerContent.BindTo(osuScreen.FooterContent);
         }
 
         private void unbindScreen(IScreen screen)
@@ -168,6 +171,7 @@ namespace osu.Game.Screens.Footer
                 osuScreen.LoadComponentsAgainstScreenDependencies(rightButtons);
 
                 Footer.SetButtons(leftButtons, rightButtons, direction);
+                Footer.UpdateColourScheme(content.ColourProvider.Hue);
                 Footer.Show();
             }
         }

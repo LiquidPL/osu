@@ -58,7 +58,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Intro
         {
             this.poolType = poolType;
             ValidForResume = false;
-            FooterContent.Value = ScreenFooterContent.Argon();
+            FooterContent.Value = ScreenFooterContent.Argon(colourProvider);
         }
 
         [BackgroundDependencyLoader]

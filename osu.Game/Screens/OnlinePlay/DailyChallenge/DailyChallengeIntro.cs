@@ -94,7 +94,7 @@ namespace osu.Game.Screens.OnlinePlay.DailyChallenge
             this.room = room;
             item = room.Playlist.Single();
 
-            FooterContent.Value = ScreenFooterContent.Argon();
+            FooterContent.Value = ScreenFooterContent.Argon(colourProvider);
 
             ValidForResume = false;
 

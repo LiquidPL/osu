@@ -228,7 +228,7 @@ namespace osu.Game.Tests.Visual.UserInterface
 
             public TestFirstRunSetupOverlayScreen()
             {
-                FooterContent.Value = ScreenFooterContent.Argon();
+                FooterContent.Value = ScreenFooterContent.Argon(colourProvider);
             }
 
             [BackgroundDependencyLoader]

@@ -106,6 +106,9 @@ namespace osu.Game.Screens.OnlinePlay.Playlists
         [Resolved]
         private IDialogOverlay? dialogOverlay { get; set; }
 
+        [Resolved]
+        private OverlayColourProvider colourProvider { get; set; } = null!;
+
         [Cached(typeof(OnlinePlayBeatmapAvailabilityTracker))]
         private readonly PlaylistsBeatmapAvailabilityTracker beatmapAvailabilityTracker;
 
@@ -435,14 +438,14 @@ namespace osu.Game.Screens.OnlinePlay.Playlists
                 roomContent.Hide();
                 settingsOverlay.Show();
 
-                FooterContent.Value = ScreenFooterContent.Argon();
+                FooterContent.Value = ScreenFooterContent.Argon(colourProvider);
             }
             else
             {
                 roomContent.Show();
                 settingsOverlay.Hide();
 
-                FooterContent.Value = ScreenFooterContent.Argon(createLeftFooterButtons, createRightFooterButtons);
+                FooterContent.Value = ScreenFooterContent.Argon(colourProvider, createLeftFooterButtons, createRightFooterButtons);
 
                 // Scheduled because room properties are updated in arbitrary order.
                 Schedule(() =>

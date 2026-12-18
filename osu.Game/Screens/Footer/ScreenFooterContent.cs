@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using osu.Game.Graphics.UserInterface;
+using osu.Game.Overlays;
 
 namespace osu.Game.Screens.Footer
 {
@@ -16,6 +17,14 @@ namespace osu.Game.Screens.Footer
         /// The mode of displaying the global footer.
         /// </summary>
         public FooterMode Mode { get; private init; }
+
+        /// <summary>
+        /// The colour provider used to style the global footer.
+        /// </summary>
+        /// <remarks>
+        /// Ignored if <see cref="Mode"/> is not <see cref="FooterMode.Argon"/>.
+        /// </remarks>
+        public OverlayColourProvider ColourProvider { get; private init; }
 
         /// <summary>
         /// Whether the back button should be usable.
@@ -65,10 +74,12 @@ namespace osu.Game.Screens.Footer
         /// Allows to show a global, persistent footer with capability to show screen-specific buttons and overlay-specific content.
         /// Not skinnable. Uses the argon UI aesthetic.
         /// </summary>
+        /// <param name="colourProvider">The colour provider that should be used to style the footer.</param>
         /// <param name="leftButtons">The screen-specific buttons to show on the left side of the footer.</param>
         /// <param name="rightButtons">The screen-specific buttons to show on the right side of the footer.</param>
         /// <param name="allowBackButton">Whether to show the back button.</param>
         public static ScreenFooterContent Argon(
+            OverlayColourProvider colourProvider,
             Func<IEnumerable<ScreenFooterButton>>? leftButtons = null,
             Func<IEnumerable<ShearedButton>>? rightButtons = null,
             bool allowBackButton = true)
@@ -76,6 +87,7 @@ namespace osu.Game.Screens.Footer
             return new ScreenFooterContent
             {
                 Mode = FooterMode.Argon,
+                ColourProvider = colourProvider,
                 BackButton = allowBackButton,
                 LeftButtons = leftButtons,
                 RightButtons = rightButtons,

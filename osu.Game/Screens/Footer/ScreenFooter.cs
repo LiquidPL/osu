@@ -322,6 +322,8 @@ namespace osu.Game.Screens.Footer
 
         private ScheduledDelegate? autosizeRestoreDelegate;
 
+        private int? originalHue;
+
         public IDisposable RegisterActiveOverlayContainer(ShearedOverlayContainer overlay, out VisibilityContainer? overlayContent)
         {
             if (ActiveOverlay != null)
@@ -379,7 +381,8 @@ namespace osu.Game.Screens.Footer
                 makeButtonDisappearToBottom(button, 0, 0, false);
             }
 
-            updateColourScheme(overlay.ColourProvider.Hue);
+            originalHue = colourProvider.Hue;
+            UpdateColourScheme(overlay.ColourProvider.Hue);
 
             overlayContent = overlay.CreateFooterContent();
             activeOverlayContent = overlayContent;
@@ -423,7 +426,7 @@ namespace osu.Game.Screens.Footer
                 makeButtonAppearFromBottom(button, 0);
             }
 
-            updateColourScheme(OverlayColourScheme.Aquamarine.GetHue());
+            UpdateColourScheme(originalHue ?? OverlayColourScheme.Aquamarine.GetHue());
 
             autosizeRestoreDelegate = Scheduler.AddDelayed(() =>
             {
@@ -436,7 +439,7 @@ namespace osu.Game.Screens.Footer
             ActiveOverlay = null;
         }
 
-        private void updateColourScheme(int hue)
+        public void UpdateColourScheme(int hue)
         {
             colourProvider.ChangeColourScheme(hue);
 
