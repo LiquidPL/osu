@@ -2,12 +2,8 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Threading;
-using System.Threading.Tasks;
-using osu.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Audio;
 using osu.Framework.Audio.Sample;
@@ -17,26 +13,23 @@ using osu.Framework.Extensions.ObjectExtensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Audio;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Graphics.Effects;
 using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
-using osu.Framework.Input.Bindings;
-using osu.Framework.Input.Events;
+using osu.Framework.Graphics.Textures;
+using osu.Framework.Graphics.Transforms;
 using osu.Framework.Screens;
 using osu.Framework.Threading;
 using osu.Game.Database;
 using osu.Game.Extensions;
-using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
-using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
-using osu.Game.Input.Bindings;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests.Responses;
-using osu.Game.Online.Chat;
 using osu.Game.Online.Matchmaking;
 using osu.Game.Online.Matchmaking.Requests;
 using osu.Game.Online.Multiplayer;
-using osu.Game.Online.Multiplayer.MatchTypes.RankedPlay;
+using osu.Game.Online.RankedPlay;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Volume;
 using osu.Game.Rulesets;
@@ -44,7 +37,6 @@ using osu.Game.Screens.Footer;
 using osu.Game.Screens.OnlinePlay.Matchmaking.Match;
 using osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay;
 using osuTK;
-using osuTK.Graphics;
 
 namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
 {
@@ -53,23 +45,43 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
     /// </summary>
     public partial class ScreenQueue : OsuScreen
     {
-        public const int WAITING_LOOP_DELAY = 2000;
+        private const int corner_radius = 12;
+        private const int waiting_loop_delay = 2000;
 
         public override bool? ApplyModTrackAdjustments => false;
 
-        private Container mainContent = null!;
-        private QueueVisualisation cloud = null!;
-        private RatingDistributionGraph ratingGraph = null!;
-        private FillFlowContainer resultPanelContainer = null!;
+        [Cached]
+        private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Aquamarine);
 
-        [Resolved]
-        private OsuColour colours { get; set; } = null!;
+        private Container temporaryUserDisplayContainer = null!;
+        private OnlinePlayScreenWaveContainer waves = null!;
+        private Container centreContainer = null!;
+        private Container bottomContainer = null!;
+
+        private PoolSelector poolSelector = null!;
+
+        private QueueLoadingSpinner loadingSpinner = null!;
+        private InQueueAnimation inQueueAnimation = null!;
+        private UserDisplay userDisplay = null!;
+        private QueueVisualisation queueVisualisation = null!;
+
+        private SideContainer leftStats = null!;
+        private SideContainer rightStats = null!;
+        private SideContainer.Statistic playersInQueue = null!;
+        private SideContainer.Statistic ongoingMatches = null!;
+
+        private TierProgressBar? tierProgressBar;
+
+        private StatusBar statusBar = null!;
 
         [Resolved]
         private MultiplayerClient client { get; set; } = null!;
 
         [Resolved]
         private QueueController queue { get; set; } = null!;
+
+        [Resolved]
+        private IRankedPlayDivisionStore divisionStore { get; set; } = null!;
 
         [Resolved]
         private UserLookupCache userLookupCache { get; set; } = null!;
@@ -80,12 +92,9 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
         [Resolved]
         private MusicController music { get; set; } = null!;
 
-        [Resolved]
-        private DashboardOverlay? dashboardOverlay { get; set; }
-
         private readonly IBindable<MatchmakingScreenState> currentState = new Bindable<MatchmakingScreenState>();
 
-        private readonly Bindable<IReadOnlyList<MatchmakingPool>?> availablePools = new Bindable<IReadOnlyList<MatchmakingPool>?>();
+        private readonly Bindable<MatchmakingPool[]?> availablePools = new Bindable<MatchmakingPool[]?>();
         private readonly Bindable<MatchmakingPool?> selectedPool = new Bindable<MatchmakingPool?>();
         private readonly MatchmakingPoolType poolType;
 
@@ -94,289 +103,203 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
         private Sample? enqueueSample;
         private Sample? matchFoundSample;
 
+        private bool initialLoadComplete;
+
+        private ScheduledDelegate? initialLoadingSpinnerDelegate;
         private SampleChannel? waitingLoopChannel;
         private ScheduledDelegate? startLoopPlaybackDelegate;
         private DrawableSample waitingLoop = null!;
         private ScheduledDelegate? pushScreenDelegate;
 
-        private MatchmakingUserStats? userStats;
-
-        private GridContainer mainGrid = null!;
+        private APIRankedPlayDivision[]? divisions;
+        private readonly Bindable<MatchmakingUserStats?> userStats = new Bindable<MatchmakingUserStats?>();
+        private readonly Bindable<MatchmakingUserStats?> userPeakStats = new Bindable<MatchmakingUserStats?>();
 
         private IBindable<bool> isConnected = null!;
+
+        /// <summary>
+        /// Whether any changes to the lobby state by the user are allowed,
+        /// for instance when the user is actively finding a match, or connection
+        /// has been lost.
+        /// </summary>
+        private readonly Bindable<bool> changesAllowed = new Bindable<bool>();
 
         public ScreenQueue(MatchmakingPoolType poolType)
         {
             this.poolType = poolType;
-            FooterContent.Value = ScreenFooterContent.Argon();
+
+            FooterContent.Value = ScreenFooterContent.Argon(rightButtons: () => [new QueueButton()]);
         }
 
         [BackgroundDependencyLoader]
-        private void load(AudioManager audio, IAPIProvider api)
+        private void load(AudioManager audio, IAPIProvider api, TextureStore textures)
         {
             enqueueSample = audio.Samples.Get(@"Multiplayer/Matchmaking/enqueue");
             matchFoundSample = audio.Samples.Get(@"Multiplayer/Matchmaking/match-found");
 
-            LinkFlowContainer experimentalText;
-
-            InternalChild = new ScaleRestrainingContainer
+            InternalChild = new Container
             {
                 RelativeSizeAxes = Axes.Both,
                 Children = new Drawable[]
                 {
                     waitingLoop = new DrawableSample(audio.Samples.Get(@"Multiplayer/Matchmaking/waiting-loop")),
                     new ScrollAdjustsVolume(),
-                    mainGrid = new GridContainer
+                    waves = new OnlinePlayScreenWaveContainer
                     {
                         RelativeSizeAxes = Axes.Both,
-                        Padding = new MarginPadding(20),
-                        RowDimensions =
-                        [
-                            new Dimension(),
-                            new Dimension(GridSizeMode.Relative, RuntimeInfo.IsMobile ? 0.55f : 0.35f)
-                        ],
-                        Content = new[]
+                        Children = new Drawable[]
                         {
-                            new Drawable[]
+                            new Sprite
                             {
-                                new Container
+                                RelativeSizeAxes = Axes.Both,
+                                Texture = textures.Get("Backgrounds/bg1"),
+                                Anchor = Anchor.Centre,
+                                Origin = Anchor.Centre,
+                                FillMode = FillMode.Fill,
+                                Colour = colourProvider.Dark2,
+                            },
+                            new GridContainer
+                            {
+                                RelativeSizeAxes = Axes.Both,
+                                Padding = new MarginPadding { Bottom = 40 },
+                                RowDimensions = new[]
                                 {
-                                    RelativeSizeAxes = Axes.Both,
-                                    Padding = new MarginPadding(5),
-                                    Child = new Container
-                                    {
-                                        RelativeSizeAxes = Axes.Both,
-                                        CornerRadius = 10f,
-                                        Masking = true,
-                                        Children = new Drawable[]
-                                        {
-                                            new PanelBackground(),
-                                            new GridContainer
-                                            {
-                                                RelativeSizeAxes = Axes.Both,
-                                                Padding = new MarginPadding(10),
-                                                RowDimensions =
-                                                [
-                                                    new Dimension(GridSizeMode.AutoSize)
-                                                ],
-                                                Content = new[]
-                                                {
-                                                    new Drawable[]
-                                                    {
-                                                        new FillFlowContainer
-                                                        {
-                                                            RelativeSizeAxes = Axes.X,
-                                                            AutoSizeAxes = Axes.Y,
-                                                            Children = new Drawable[]
-                                                            {
-                                                                new Container
-                                                                {
-                                                                    RelativeSizeAxes = Axes.X,
-                                                                    AutoSizeAxes = Axes.Y,
-                                                                    Masking = true,
-                                                                    CornerRadius = 5,
-                                                                    Children = new Drawable[]
-                                                                    {
-                                                                        new Box
-                                                                        {
-                                                                            RelativeSizeAxes = Axes.Both,
-                                                                            Colour = colours.Yellow
-                                                                        },
-                                                                        experimentalText = new ExperimentalLinkFlowContainer
-                                                                        {
-                                                                            RelativeSizeAxes = Axes.X,
-                                                                            AutoSizeAxes = Axes.Y,
-                                                                            Padding = new MarginPadding(10),
-                                                                        }
-                                                                    }
-                                                                },
-                                                                new QueueSectionHeader("Queued players")
-                                                            }
-                                                        }
-                                                    },
-                                                    new Drawable[]
-                                                    {
-                                                        new Container
-                                                        {
-                                                            RelativeSizeAxes = Axes.Both,
-                                                            Children = new Drawable[]
-                                                            {
-                                                                cloud = new QueueVisualisation
-                                                                {
-                                                                    Anchor = Anchor.Centre,
-                                                                    Origin = Anchor.Centre,
-                                                                    RelativeSizeAxes = Axes.Both,
-                                                                    Size = new Vector2(0.6f)
-                                                                },
-                                                                new MatchmakingAvatar(api.LocalUser.Value, true)
-                                                                {
-                                                                    Anchor = Anchor.Centre,
-                                                                    Origin = Anchor.Centre,
-                                                                    Scale = new Vector2(3),
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
+                                    new Dimension(GridSizeMode.Absolute, size: 100),
+                                    new Dimension(),
+                                    new Dimension(GridSizeMode.AutoSize),
                                 },
-                                new Container
+                                Content = new[]
                                 {
-                                    RelativeSizeAxes = Axes.Both,
-                                    Padding = new MarginPadding(5),
-                                    Child = new Container
+                                    new Drawable[]
                                     {
-                                        RelativeSizeAxes = Axes.Both,
-                                        CornerRadius = 10f,
-                                        Masking = true,
-                                        Children = new Drawable[]
+                                        new Container
                                         {
-                                            new PanelBackground(),
-                                            new GridContainer
+                                            RelativeSizeAxes = Axes.X,
+                                            AutoSizeAxes = Axes.Y,
+                                            Padding = new MarginPadding { Top = -12 },
+                                            Child = new Container
                                             {
-                                                RelativeSizeAxes = Axes.Both,
-                                                Padding = new MarginPadding(10) { Bottom = 0 },
-                                                RowDimensions =
-                                                [
-                                                    new Dimension(GridSizeMode.AutoSize)
-                                                ],
-                                                Content = new[]
+                                                RelativeSizeAxes = Axes.X,
+                                                AutoSizeAxes = Axes.Y,
+                                                Masking = true,
+                                                CornerRadius = 12,
+                                                Padding = new MarginPadding { Top = 12 },
+                                                Children = new Drawable[]
                                                 {
-                                                    new Drawable[] { new QueueSectionHeader("Recent Matches") },
-                                                    new Drawable[]
+                                                    new Box
                                                     {
-                                                        new OsuScrollContainer(Direction.Vertical)
+                                                        RelativeSizeAxes = Axes.Both,
+                                                        Colour = Colour4.Black.Opacity(0.5f),
+                                                    },
+                                                    poolSelector = new PoolSelector
+                                                    {
+                                                        Enabled = { BindTarget = changesAllowed },
+                                                    },
+                                                },
+                                            },
+                                        },
+                                    },
+                                    new Drawable[]
+                                    {
+                                        centreContainer = new Container
+                                        {
+                                            RelativeSizeAxes = Axes.Both,
+                                            Depth = 10,
+                                            Children = new Drawable[]
+                                            {
+                                                inQueueAnimation = new InQueueAnimation(),
+                                                queueVisualisation = new QueueVisualisation
+                                                {
+                                                    Anchor = Anchor.Centre,
+                                                    Origin = Anchor.Centre,
+                                                    Size = new Vector2(700),
+                                                    Alpha = 0,
+                                                    SafeRadius = 0.3f,
+                                                },
+                                                loadingSpinner = new QueueLoadingSpinner
+                                                {
+                                                    Anchor = Anchor.Centre,
+                                                    Origin = Anchor.Centre,
+                                                    Size = new Vector2(50),
+                                                    State = { Value = Visibility.Hidden },
+                                                    Depth = -int.MaxValue,
+                                                },
+                                                leftStats = new SideContainer
+                                                {
+                                                    Anchor = Anchor.CentreLeft,
+                                                    Origin = Anchor.CentreLeft,
+                                                    Children = new Drawable[]
+                                                    {
+                                                        new SideContainer.RatingStatistic
                                                         {
-                                                            RelativeSizeAxes = Axes.Both,
-                                                            ScrollbarOverlapsContent = false,
-                                                            Child = resultPanelContainer = new FillFlowContainer
-                                                            {
-                                                                RelativeSizeAxes = Axes.X,
-                                                                AutoSizeAxes = Axes.Y,
-                                                                Spacing = new Vector2(10),
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
+                                                            Label = "Current Rating",
+                                                            Ruleset = { BindTarget = ruleset },
+                                                            UserStats = { BindTarget = userStats },
+                                                        },
+                                                        new SideContainer.RatingStatistic
+                                                        {
+                                                            Label = "Peak Rating",
+                                                            Ruleset = { BindTarget = ruleset },
+                                                            UserStats = { BindTarget = userPeakStats },
+                                                        },
+                                                    },
+                                                },
+                                                rightStats = new SideContainer
+                                                {
+                                                    Anchor = Anchor.CentreRight,
+                                                    Origin = Anchor.CentreRight,
+                                                    Children = new Drawable[]
+                                                    {
+                                                        playersInQueue = new SideContainer.Statistic
+                                                        {
+                                                            Label = "Players in Queue",
+                                                        },
+                                                        ongoingMatches = new SideContainer.Statistic
+                                                        {
+                                                            Label = "Ongoing Matches",
+                                                        },
+                                                    },
+                                                },
+                                            },
+                                        },
+                                    },
+                                    new Drawable[]
+                                    {
+                                        bottomContainer = new Container
+                                        {
+                                            RelativeSizeAxes = Axes.X,
+                                            Height = 60,
+                                            Children = new Drawable[]
+                                            {
+                                                statusBar = new StatusBar
+                                                {
+                                                    Anchor = Anchor.BottomCentre,
+                                                    Origin = Anchor.BottomCentre,
+                                                },
+                                            },
+                                        },
+                                    },
                                 }
                             },
-                            new Drawable[]
-                            {
-                                new Container
-                                {
-                                    RelativeSizeAxes = Axes.Both,
-                                    Padding = new MarginPadding(5),
-                                    Child = new Container
-                                    {
-                                        RelativeSizeAxes = Axes.Both,
-                                        CornerRadius = 10f,
-                                        Masking = true,
-                                        Children = new Drawable[]
-                                        {
-                                            new PanelBackground(),
-                                            new GridContainer
-                                            {
-                                                RelativeSizeAxes = Axes.Both,
-                                                Padding = new MarginPadding(10),
-                                                RowDimensions =
-                                                [
-                                                    new Dimension(GridSizeMode.AutoSize)
-                                                ],
-                                                Content = new[]
-                                                {
-                                                    new Drawable[] { new QueueSectionHeader("Queues") },
-                                                    new Drawable[]
-                                                    {
-                                                        mainContent = new Container
-                                                        {
-                                                            RelativeSizeAxes = Axes.Both,
-                                                            Padding = new MarginPadding(20),
-                                                            Alpha = 0,
-                                                        },
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                },
-                                new Container
-                                {
-                                    RelativeSizeAxes = Axes.Both,
-                                    Padding = new MarginPadding(5),
-                                    Child = new Container
-                                    {
-                                        RelativeSizeAxes = Axes.Both,
-                                        CornerRadius = 10f,
-                                        Masking = true,
-                                        Children = new Drawable[]
-                                        {
-                                            new PanelBackground(),
-                                            new GridContainer
-                                            {
-                                                RelativeSizeAxes = Axes.Both,
-                                                Padding = new MarginPadding(10),
-                                                RowDimensions =
-                                                [
-                                                    new Dimension(GridSizeMode.AutoSize)
-                                                ],
-                                                Content = new[]
-                                                {
-                                                    new Drawable[] { new QueueSectionHeader("Ratings") },
-                                                    new Drawable[]
-                                                    {
-                                                        new Container
-                                                        {
-                                                            RelativeSizeAxes = Axes.Both,
-                                                            Padding = new MarginPadding { Top = -10 },
-                                                            Child = ratingGraph = new RatingDistributionGraph
-                                                            {
-                                                                RelativeSizeAxes = Axes.Both,
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                        },
+                    },
+                    temporaryUserDisplayContainer = new Container
+                    {
+                        RelativeSizeAxes = Axes.Both,
+                        Padding = new MarginPadding { Top = 100, Bottom = 100 },
+                        Child = userDisplay = new UserDisplay(api.LocalUser.Value)
+                        {
+                            Anchor = Anchor.Centre,
+                            UserStats = { BindTarget = userStats },
+                        },
+                    },
+                },
             };
-
-            experimentalText.AddIcon(FontAwesome.Solid.Lightbulb);
-            experimentalText.AddText(@" ");
-            experimentalText.AddText("This system is under continuous and rapid development.\n", sp => sp.Font = sp.Font.With(weight: FontWeight.SemiBold));
-            experimentalText.AddText("Follow the ");
-            experimentalText.AddLink("changelog", @"https://osu.ppy.sh/community/forums/topics/2202736", sp => sp.Font = sp.Font.With(weight: FontWeight.SemiBold));
-            experimentalText.AddText(" and provide any ");
-            experimentalText.AddLink("feedback", @"https://osu.ppy.sh/community/forums/topics/2198397", sp => sp.Font = sp.Font.With(weight: FontWeight.SemiBold));
-            experimentalText.AddText(" on the osu! forums!");
         }
 
         protected override void LoadComplete()
         {
             base.LoadComplete();
-
-            int delay = 0;
-
-            foreach (var a in mainGrid.Content)
-            {
-                foreach (var d in a)
-                {
-                    d.FadeOut()
-                     .Delay(delay)
-                     .FadeInFromZero(500, Easing.OutQuint);
-
-                    delay += 100;
-                }
-            }
 
             client.MatchmakingLobbyStatusChanged += onMatchmakingLobbyStatusChanged;
 
@@ -386,12 +309,14 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
 
                 Schedule(() =>
                 {
-                    availablePools.Value = pools.Where(p => p.Type == poolType).ToList();
+                    availablePools.Value = pools.Where(p => p.Type == poolType).ToArray();
 
                     // Default to the currently queueing pool, or fallback to the user's ruleset for the initial pool selection.
                     selectedPool.Value ??= pools.FirstOrDefault(p => p.RulesetId == ruleset.Value.OnlineID) ?? pools.FirstOrDefault();
                 });
             });
+
+            divisionStore.GetDivisions().ContinueWith(t => divisions = t.GetResultSafely());
 
             currentState.BindTo(queue.CurrentState);
             currentState.BindValueChanged(_ => onStateChanged());
@@ -402,6 +327,8 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
             isConnected = client.IsConnected.GetBoundCopy();
             isConnected.BindValueChanged(connected => Schedule(() =>
             {
+                updateChangesAllowedState();
+
                 if (connected.NewValue)
                     refreshLobbyData();
                 else
@@ -419,49 +346,27 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                            {
                                APIUser?[] users = result.GetResultSafely();
                                if (!cancellation.IsCancellationRequested)
-                                   cloud.Users = users.OfType<APIUser>().ToArray();
+                                   queueVisualisation.Users = users.OfType<APIUser>().ToArray();
                            }), cancellation.Token);
+
+            playersInQueue.Value = status.UsersInQueue.Length.ToStandardFormattedString(0);
+            ongoingMatches.Value = status.OngoingMatches.ToStandardFormattedString(0);
+
+            loadingSpinner.Hide();
 
             // Global (incremental) updates will not contain the user rating, so keep the one we already received from initial status data.
             // The rank value can be null if the rating is provisional, so we don't check for it here.
             if (status.UserRating != null && status.UserSigma != null)
-                userStats = new MatchmakingUserStats(status.UserRating.Value, status.UserSigma.Value, status.UserRank);
-
-            ratingGraph.SetData(status.RatingDistribution, userStats?.Rating);
-
-            loadRecentMatches(status.RecentMatches.OfType<RankedPlayRoomState>().ToArray()).FireAndForget();
-        });
-
-        private int historyInsertOrder;
-
-        private async Task loadRecentMatches(RankedPlayRoomState[] matches)
-        {
-            // matches initial API response.
-            const int max_panels = 50;
-
-            await userLookupCache.GetUsersAsync(matches.SelectMany(m => m.Users.Keys).ToArray()).ConfigureAwait(false);
-
-            Scheduler.Add(() =>
             {
-                foreach (var match in matches)
-                {
-                    resultPanelContainer.Insert(historyInsertOrder--, new RankedPlayMatchPanel(match)
-                    {
-                        RelativeSizeAxes = Axes.X,
-                        Width = 0.48f
-                    });
-                }
+                userStats.Value = new MatchmakingUserStats(status.UserRating.Value, status.UserSigma.Value, status.UserRank);
+                tierProgressBar?.UpdateState(userStats.Value.Value);
+            }
 
-                if (resultPanelContainer.Any(c => c.Position != Vector2.Zero))
-                {
-                    resultPanelContainer.LayoutDuration = 400;
-                    resultPanelContainer.LayoutEasing = Easing.OutQuint;
-                }
+            if (status.UserPeakRating != null)
+                userPeakStats.Value = new MatchmakingUserStats(status.UserPeakRating.Value, 0, 100);
 
-                while (resultPanelContainer.Count > max_panels)
-                    resultPanelContainer.Children.First().RemoveAndDisposeImmediately();
-            });
-        }
+            showStats();
+        });
 
         private void refreshLobbyData()
         {
@@ -473,6 +378,12 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                 return;
             }
 
+            // During the initial screen push, we only want to show the spinner if the
+            // data fetching takes an extended amount of time (see `attemptShowData`).
+            // Otherwise, it would have showed up immediately upon load.
+            if (initialLoadComplete)
+                loadingSpinner.Show();
+
             client.MatchmakingJoinLobbyWithParams(new MatchmakingJoinLobbyRequest
             {
                 PoolId = selectedPool.Value.Id
@@ -481,22 +392,102 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
 
         private void clearLobbyData()
         {
-            resultPanelContainer.Clear();
-            resultPanelContainer.LayoutDuration = 0;
-            userStats = null;
-            ratingGraph.SetData([], null);
+            if (initialLoadComplete)
+            {
+                foreach (Drawable stat in (Drawable[])[.. leftStats, .. rightStats])
+                    stat.Hide();
+            }
 
-            cloud.Users = Array.Empty<APIUser>();
+            queueVisualisation.Users = Array.Empty<APIUser>();
+        }
+
+        private void updateChangesAllowedState() => changesAllowed.Value = isConnected.Value && currentState.Value == MatchmakingScreenState.Idle;
+
+        private void showStats()
+        {
+            foreach ((int i, var stat) in leftStats.Index())
+            {
+                using (BeginDelayedSequence(i * 75))
+                    stat.Show();
+            }
+
+            foreach ((int i, var stat) in rightStats.Index())
+            {
+                using (BeginDelayedSequence(200 + i * 75))
+                    stat.Show();
+            }
+        }
+
+        private void attemptShowData()
+        {
+            initialLoadingSpinnerDelegate ??= Scheduler.AddDelayed(() => loadingSpinner.Show(), 1000);
+
+            if (availablePools.Value == null || userStats.Value == null || divisions == null)
+            {
+                Schedule(attemptShowData);
+                return;
+            }
+
+            initialLoadingSpinnerDelegate?.Cancel();
+            initialLoadingSpinnerDelegate = null;
+
+            loadingSpinner.Hide();
+
+            initialLoadComplete = true;
+
+            bottomContainer.Add(tierProgressBar = new TierProgressBar
+            {
+                RelativeSizeAxes = Axes.X,
+                Anchor = Anchor.BottomCentre,
+                Origin = Anchor.BottomCentre,
+                Y = 200,
+                Padding = new MarginPadding { Horizontal = 20 },
+                WithFlair = { Value = false },
+                Divisions = divisions,
+                InitialState = userStats.Value.Value with { Rating = userStats.Value.Value.Rating - 300 },
+            });
+
+            tierProgressBar.OnLoadComplete += _ => Schedule(() =>
+            {
+                tierProgressBar?.UpdateState(userStats.Value.Value);
+
+                poolSelector.AvailablePools.BindTo(availablePools);
+                poolSelector.SelectedPool.BindTo(selectedPool);
+
+                leftStats.Show();
+                rightStats.Show();
+                queueVisualisation.Show();
+
+                using (BeginDelayedSequence(200))
+                    showStats();
+
+                onStateChanged();
+            });
         }
 
         public override void OnEntering(ScreenTransitionEvent e)
         {
             base.OnEntering(e);
 
+            waves.Show();
+
             queue.SearchInForeground();
 
-            using (BeginDelayedSequence(800))
-                Schedule(onStateChanged);
+            // The user display component
+            Scheduler.AddDelayed(() =>
+            {
+                userDisplay.Show();
+                inQueueAnimation.Show();
+            }, 400);
+
+            Scheduler.AddDelayed(attemptShowData, WaveContainer.APPEAR_DURATION - 200);
+
+            Scheduler.AddDelayed(() =>
+            {
+                temporaryUserDisplayContainer.Remove(userDisplay, false);
+                temporaryUserDisplayContainer.Expire();
+                centreContainer.Add(userDisplay);
+            }, WaveContainer.APPEAR_DURATION);
         }
 
         public override void OnResuming(ScreenTransitionEvent e)
@@ -527,6 +518,10 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                 default:
                     client.MatchmakingLeaveLobby().FireAndForget();
                     queue.SearchInBackground();
+
+                    waves.Hide();
+                    this.Delay(WaveContainer.DISAPPEAR_DURATION).FadeOut();
+
                     return false;
 
                 case MatchmakingScreenState.PendingAccept:
@@ -542,121 +537,29 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
 
         private void onStateChanged()
         {
-            mainContent.FadeInFromZero(500, Easing.OutQuint);
-            mainContent.Clear();
-
             startLoopPlaybackDelegate?.Cancel();
             stopWaitingLoopPlayback();
 
             pushScreenDelegate?.Cancel();
             pushScreenDelegate = null;
 
+            updateChangesAllowedState();
+
             switch (currentState.Value)
             {
                 case MatchmakingScreenState.Idle:
-                    LinkFlowContainer duelHint;
-
-                    mainContent.Child = new FillFlowContainer
-                    {
-                        Anchor = Anchor.Centre,
-                        Origin = Anchor.Centre,
-                        RelativeSizeAxes = Axes.X,
-                        AutoSizeAxes = Axes.Y,
-                        Direction = FillDirection.Vertical,
-                        Spacing = new Vector2(10),
-                        Children = new Drawable[]
-                        {
-                            new Queue.PoolSelector
-                            {
-                                Anchor = Anchor.TopCentre,
-                                Origin = Anchor.TopCentre,
-                                AvailablePools = { BindTarget = availablePools },
-                                SelectedPool = { BindTarget = selectedPool }
-                            },
-                            new BeginQueueingButton
-                            {
-                                DarkerColour = colours.Blue2,
-                                LighterColour = colours.Blue1,
-                                Anchor = Anchor.TopCentre,
-                                Origin = Anchor.TopCentre,
-                                Width = 200,
-                                Enabled = { BindTarget = isConnected },
-                                SelectedPool = { BindTarget = selectedPool },
-                                Action = () =>
-                                {
-                                    Debug.Assert(selectedPool.Value != null);
-                                    queue.JoinQueue(selectedPool.Value);
-                                },
-                                Text = "Begin queueing",
-                            },
-                            duelHint = new LinkFlowContainer
-                            {
-                                TextAnchor = Anchor.TopCentre,
-                                RelativeSizeAxes = Axes.X,
-                                AutoSizeAxes = Axes.Y,
-                            }
-                        }
-                    };
-
-                    duelHint.AddText("Open the ");
-                    duelHint.AddLink("dashboard", () => dashboardOverlay?.Show());
-                    duelHint.AddText(" to duel another player!");
-
+                    tierProgressBar?.MoveToY(0, 400, new CubicBezierEasingFunction(0, 0, 0, 1));
+                    statusBar.Hide();
                     break;
 
                 case MatchmakingScreenState.Queueing:
-                    mainContent.Child = new FillFlowContainer
-                    {
-                        Anchor = Anchor.Centre,
-                        Origin = Anchor.Centre,
-                        AutoSizeAxes = Axes.Both,
-                        Direction = FillDirection.Vertical,
-                        Spacing = new Vector2(15),
-                        Children = new Drawable[]
-                        {
-                            new FillFlowContainer
-                            {
-                                Anchor = Anchor.Centre,
-                                Origin = Anchor.Centre,
-                                AutoSizeAxes = Axes.Both,
-                                Direction = FillDirection.Vertical,
-                                Spacing = new Vector2(0, 4),
-                                Children = new Drawable[]
-                                {
-                                    new OsuSpriteText
-                                    {
-                                        Anchor = Anchor.TopCentre,
-                                        Origin = Anchor.TopCentre,
-                                        Text = "Searching for a match...",
-                                        Font = OsuFont.Style.Title,
-                                    },
-                                    new QueueTimerText
-                                    {
-                                        Anchor = Anchor.TopCentre,
-                                        Origin = Anchor.TopCentre,
-                                        Font = OsuFont.Style.Body,
-                                    }
-                                }
-                            },
-                            new LoadingSpinner
-                            {
-                                State = { Value = Visibility.Visible },
-                            },
-                            new ShearedButton
-                            {
-                                DarkerColour = colours.Red3,
-                                LighterColour = colours.Red4,
-                                Anchor = Anchor.Centre,
-                                Origin = Anchor.Centre,
-                                Width = 200,
-                                Text = "Stop queueing",
-                                Action = () => queue.LeaveQueue()
-                            }
-                        }
-                    };
+                    tierProgressBar?.MoveToY(200, 400, new CubicBezierEasingFunction(0, 0, 0, 1));
+
+                    using (BeginDelayedSequence(150))
+                        statusBar.Show();
 
                     enqueueSample?.Play();
-                    startLoopPlaybackDelegate = Scheduler.AddDelayed(startWaitingLoopPlayback, WAITING_LOOP_DELAY);
+                    startLoopPlaybackDelegate = Scheduler.AddDelayed(startWaitingLoopPlayback, waiting_loop_delay);
                     break;
 
                 case MatchmakingScreenState.PendingAccept:
@@ -664,56 +567,15 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
 
                     matchFoundSample?.Play();
                     music.DuckMomentarily(1250);
+
                     break;
 
                 case MatchmakingScreenState.AcceptedWaitingForRoom:
-                    mainContent.Child = new FillFlowContainer
-                    {
-                        Anchor = Anchor.Centre,
-                        Origin = Anchor.Centre,
-                        AutoSizeAxes = Axes.Both,
-                        Direction = FillDirection.Vertical,
-                        Spacing = new Vector2(20),
-                        Children = new Drawable[]
-                        {
-                            new OsuSpriteText
-                            {
-                                Anchor = Anchor.Centre,
-                                Origin = Anchor.Centre,
-                                Text = "Waiting for opponents...",
-                                Font = OsuFont.GetFont(size: 32, weight: FontWeight.Light, typeface: Typeface.TorusAlternate),
-                            },
-                            new LoadingSpinner
-                            {
-                                State = { Value = Visibility.Visible },
-                            },
-                        }
-                    };
-
                     startWaitingLoopPlayback();
                     break;
 
                 case MatchmakingScreenState.InRoom:
                     // room received, show users and transition to next screen.
-                    mainContent.Child = new FillFlowContainer
-                    {
-                        Anchor = Anchor.Centre,
-                        Origin = Anchor.Centre,
-                        AutoSizeAxes = Axes.Both,
-                        Direction = FillDirection.Vertical,
-                        Spacing = new Vector2(20),
-                        Children = new Drawable[]
-                        {
-                            new OsuSpriteText
-                            {
-                                Anchor = Anchor.Centre,
-                                Origin = Anchor.Centre,
-                                Text = "Good luck!",
-                                Font = OsuFont.GetFont(size: 32, weight: FontWeight.Light, typeface: Typeface.TorusAlternate),
-                            },
-                        }
-                    };
-
                     pushScreenDelegate = Scheduler.AddDelayed(attemptJoinRoom, 2000);
 
                     break;
@@ -787,112 +649,25 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
             }
         }
 
-        public partial class PanelBackground : CompositeDrawable
+        private partial class QueueLoadingSpinner : LoadingSpinner
         {
-            [Resolved]
-            private OverlayColourProvider colourProvider { get; set; } = null!;
-
-            [BackgroundDependencyLoader]
-            private void load()
+            public QueueLoadingSpinner()
             {
-                RelativeSizeAxes = Axes.Both;
-
-                InternalChild = new Box
+                Add(new Container
                 {
-                    RelativeSizeAxes = Axes.Both,
-                    Colour = colourProvider.Background3,
-                    Blending = BlendingParameters.Additive,
-                    Alpha = 0.3f,
-                };
-            }
-        }
-
-        public partial class QueueSectionHeader : SectionHeader
-        {
-            public QueueSectionHeader(string header)
-                : base(header)
-            {
-                // Reduce base class padding.
-                Margin = new MarginPadding { Top = 5, Bottom = 10, Horizontal = 5 };
-            }
-        }
-
-        private partial class BeginQueueingButton : SelectionButton
-        {
-            public readonly IBindable<MatchmakingPool?> SelectedPool = new Bindable<MatchmakingPool?>();
-
-            protected override void LoadComplete()
-            {
-                base.LoadComplete();
-
-                SelectedPool.BindValueChanged(p => Enabled.Value = p.NewValue != null, true);
-            }
-        }
-
-        private partial class SelectionButton : ShearedButton, IKeyBindingHandler<GlobalAction>
-        {
-            public bool OnPressed(KeyBindingPressEvent<GlobalAction> e)
-            {
-                if (e.Action == GlobalAction.Select && !e.Repeat)
-                {
-                    TriggerClickWithSound();
-                    return true;
-                }
-
-                return false;
-            }
-
-            public void OnReleased(KeyBindingReleaseEvent<GlobalAction> e)
-            {
-            }
-        }
-
-        private partial class ExperimentalLinkFlowContainer : LinkFlowContainer
-        {
-            public ExperimentalLinkFlowContainer()
-                : base(sp => sp.Colour = Color4.Black)
-            {
-            }
-
-            protected override DrawableLinkCompiler CreateLinkCompiler(ITextPart textPart)
-                => new LinkCompiler(textPart);
-
-            private partial class LinkCompiler : DrawableLinkCompiler
-            {
-                public LinkCompiler(ITextPart part)
-                    : base(part)
-                {
-                }
-
-                public LinkCompiler(IEnumerable<Drawable> parts)
-                    : base(parts)
-                {
-                }
-
-                [BackgroundDependencyLoader]
-                private void load(OsuColour colours)
-                {
-                    IdleColour = colours.YellowDarker;
-                    HoverColour = Color4.Black;
-                }
-            }
-        }
-
-        private partial class QueueTimerText : OsuSpriteText
-        {
-            [Resolved]
-            private QueueController queue { get; set; } = null!;
-
-            public QueueTimerText()
-            {
-                AlwaysPresent = true;
-            }
-
-            protected override void Update()
-            {
-                base.Update();
-
-                Text = queue.QueueTimer.Elapsed.ToFormattedDuration();
+                    Anchor = Anchor.Centre,
+                    Origin = Anchor.Centre,
+                    Depth = int.MaxValue,
+                    Masking = true,
+                    Size = Vector2.Zero,
+                    EdgeEffect = new EdgeEffectParameters
+                    {
+                        Type = EdgeEffectType.Shadow,
+                        Colour = Colour4.Black.Opacity(0.75f),
+                        Hollow = false,
+                        Radius = 300,
+                    },
+                });
             }
         }
     }

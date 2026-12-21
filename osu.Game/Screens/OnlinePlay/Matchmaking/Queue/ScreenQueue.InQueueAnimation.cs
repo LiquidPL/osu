@@ -140,7 +140,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
 
                         AddRange([ring1, ring2]);
                         ringsInMotion.AddRange([ring1, ring2]);
-                    }, Clock.CurrentTime + WAITING_LOOP_DELAY - ping_duration / 2, sample_length);
+                    }, Clock.CurrentTime + waiting_loop_delay - ping_duration / 2, sample_length);
 
                     Scheduler.Add(queueAnimationDelegate);
                 }

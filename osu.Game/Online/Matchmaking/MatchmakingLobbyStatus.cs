@@ -52,5 +52,11 @@ namespace osu.Game.Online.Matchmaking
         /// </summary>
         [Key(6)]
         public int OngoingMatches { get; set; }
+
+        /// <summary>
+        /// The current user's highest achieved rating for this lobby/matchmaking pool.
+        /// </summary>
+        [Key(7)]
+        public int? UserPeakRating { get; set; }
     }
 }
