@@ -17,6 +17,11 @@ namespace osu.Game.Overlays.Profile.Header.Components
 
         public readonly Bindable<UserStatistics?> Statistics = new Bindable<UserStatistics?>();
 
+        public RankGraph()
+        {
+            Placeholder = UsersStrings.ShowExtraUnranked;
+        }
+
         protected override void LoadComplete()
         {
             base.LoadComplete();
@@ -30,6 +35,8 @@ namespace osu.Game.Overlays.Profile.Header.Components
             int[]? userRanks = statistics?.IsRanked == true ? statistics.RankHistory?.Data : null;
             Data = userRanks?.Select((x, index) => new KeyValuePair<int, int>(index, x)).Where(x => x.Value != 0).ToArray();
         }
+
+        protected override float GetDataPointX(int key) => key;
 
         protected override float GetDataPointHeight(int rank) => -MathF.Log(rank);
 

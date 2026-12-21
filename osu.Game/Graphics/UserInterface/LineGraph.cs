@@ -11,6 +11,8 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Lines;
 using osu.Framework.Layout;
+using osu.Game.Rulesets.Objects;
+using osu.Game.Rulesets.Objects.Types;
 using osuTK.Graphics;
 
 namespace osu.Game.Graphics.UserInterface
@@ -40,19 +42,19 @@ namespace osu.Game.Graphics.UserInterface
         private readonly Container<Path> maskingContainer;
         private readonly Path path;
 
-        private float[] values;
+        private KeyValuePair<float, float>[] points;
 
         /// <summary>
         /// A list of floats decides position of each line node.
         /// </summary>
-        public IEnumerable<float> Values
+        public IEnumerable<KeyValuePair<float, float>> Points
         {
-            get => values;
+            get => points;
             set
             {
-                values = value.ToArray();
+                points = value.OrderBy(p => p.Key).ToArray();
 
-                float max = values.Max(), min = values.Min();
+                float max = points.Max(p => p.Value), min = points.Min(p => p.Value);
                 if (MaxValue > max) max = MaxValue.Value;
                 if (MinValue < min) min = MinValue.Value;
 
@@ -105,18 +107,35 @@ namespace osu.Game.Graphics.UserInterface
         private void applyPath()
         {
             path.ClearVertices();
-            if (values == null) return;
+            if (points == null) return;
 
-            int count = Math.Max(values.Length, DefaultValueCount);
+            int count = Math.Max(points.Length, DefaultValueCount);
 
-            for (int i = 0; i < values.Length; i++)
+            List<PathControlPoint> controlPoints = new List<PathControlPoint>();
+
+            for (int i = 0; i < points.Length; i++)
             {
                 // Make sure that we are accounting for path width when calculating vertex positions
                 // We need to apply 2x the path radius to account for it because the full diameter of the line accounts into height
-                float x = (i + count - values.Length) / (float)(count - 1) * (DrawWidth - 2 * path.PathRadius);
-                float y = GetYPosition(values[i]) * (DrawHeight - 2 * path.PathRadius);
-                path.AddVertex(new Vector2(x, y));
+                // float x = (i + count - points.Length) / (float)(count - 1) * (DrawWidth - 2 * path.PathRadius);
+                float x = GetXPosition(points[i].Key) * (DrawWidth - 2 * path.PathRadius);
+                float y = GetYPosition(points[i].Value) * (DrawHeight - 2 * path.PathRadius);
+                // path.AddVertex(new Vector2(x, y));
+                controlPoints.Add(new PathControlPoint(new Vector2(x, y), PathType.BSpline(3)));
             }
+
+            List<Vector2> newPoints = new List<Vector2>();
+            var sliderPath = new SliderPath(controlPoints.ToArray());
+            sliderPath.GetPathToProgress(newPoints, 0, 1);
+
+            path.Vertices = newPoints;
+        }
+
+        protected float GetXPosition(float value)
+        {
+            return (value - points[0].Key) / (points[^1].Key - points[0].Key);
+            // return value / (points[^1].Key - points[0].Key);
+            // return value / (points.Length - 1);
         }
 
         protected float GetYPosition(float value)

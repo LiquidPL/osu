@@ -41,10 +41,10 @@ namespace osu.Game.Overlays.Profile
             init => container.Padding = value;
         }
 
-        public LocalisableString Placeholder
+        protected LocalisableString Placeholder
         {
             get => placeholder.Text;
-            init => placeholder.Text = value;
+            set => placeholder.Text = value;
         }
 
         private readonly Container container;
@@ -134,7 +134,8 @@ namespace osu.Game.Overlays.Profile
             if (data?.Length > 1)
             {
                 graph.DefaultValueCount = data.Length;
-                graph.Values = data.Select(pair => GetDataPointHeight(pair.Value)).ToArray();
+                // graph.Points = data.Index().Select(pair => new KeyValuePair<float, float>(pair.Index, GetDataPointHeight(pair.Item.Value))).ToArray();
+                graph.Points = data.Select(p => new KeyValuePair<float, float>(GetDataPointX(p.Key), GetDataPointHeight(p.Value))).ToArray();
                 ShowGraph();
 
                 if (IsHovered)
@@ -144,6 +145,8 @@ namespace osu.Game.Overlays.Profile
 
             HideGraph();
         }
+
+        protected abstract float GetDataPointX(TKey key);
 
         /// <summary>
         /// Function used to convert <see cref="Data"/> point to it's Y-axis position on the graph.
@@ -245,8 +248,9 @@ namespace osu.Game.Overlays.Profile
 
             private Vector2 calculateBallPosition(int index)
             {
-                float y = GetYPosition(Values.ElementAt(index));
-                return new Vector2(index / (float)(DefaultValueCount - 1), y);
+                float x = GetXPosition(Points.ElementAt(index).Key);
+                float y = GetYPosition(Points.ElementAt(index).Value);
+                return new Vector2(x, y);
             }
         }
 
