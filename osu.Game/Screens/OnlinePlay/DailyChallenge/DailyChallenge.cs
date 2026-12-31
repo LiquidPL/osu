@@ -163,13 +163,14 @@ namespace osu.Game.Screens.OnlinePlay.DailyChallenge
                             {
                                 new Drawable[]
                                 {
-                                    new DrawableRoomPlaylistItem(playlistItem, true)
-                                    {
-                                        RelativeSizeAxes = Axes.X,
-                                        AllowReordering = false,
-                                        Scale = new Vector2(1.4f),
-                                        Width = 1 / 1.4f,
-                                    }
+                                    new DailyChallengeBeatmapInfoPanel(playlistItem),
+                                    // new DrawableRoomPlaylistItem(playlistItem, true)
+                                    // {
+                                    //     RelativeSizeAxes = Axes.X,
+                                    //     AllowReordering = false,
+                                    //     Scale = new Vector2(1.4f),
+                                    //     Width = 1 / 1.4f,
+                                    // }
                                 },
                                 null,
                                 [
