@@ -197,7 +197,7 @@ namespace osu.Game.Screens.Play
         {
             this.createPlayer = createPlayer;
 
-            FooterContent.Value = ScreenFooterContent.Argon(allowBackButton: AllowUserExit);
+            FooterContent.Value = ScreenFooterContent.Argon(colourProvider, allowBackButton: AllowUserExit);
         }
 
         [BackgroundDependencyLoader]

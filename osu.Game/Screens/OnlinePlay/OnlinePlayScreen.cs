@@ -20,8 +20,10 @@ namespace osu.Game.Screens.OnlinePlay
     [Cached]
     public abstract partial class OnlinePlayScreen : OsuScreen, IHasSubScreenStack
     {
+        public const OverlayColourScheme COLOUR_SCHEME = OverlayColourScheme.Plum;
+
         [Cached]
-        protected readonly OverlayColourProvider ColourProvider = new OverlayColourProvider(OverlayColourScheme.Plum);
+        protected readonly OverlayColourProvider ColourProvider = new OverlayColourProvider(COLOUR_SCHEME);
 
         // Without this, the beatmap / menu background will be displayed behind the online play overlays.
         // This adds needless load, and in some cases is visible when everything in front is transparent momentarily (song select).

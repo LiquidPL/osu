@@ -22,6 +22,8 @@ namespace osu.Game.Tests.Visual.Navigation
 {
     public partial class TestSceneScreenFooterNavigation : OsuGameTestScene
     {
+        private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Blue);
+
         private ScreenFooter screenFooter => this.ChildrenOfType<ScreenFooter>().Single();
 
         [Test]
@@ -31,7 +33,7 @@ namespace osu.Game.Tests.Visual.Navigation
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(() => [new ScreenFooterButton { Text = "Button One" }]),
+                    Value = ScreenFooterContent.Argon(colourProvider, () => [new ScreenFooterButton { Text = "Button One" }]),
                 },
             });
             AddUntilStep("button one shown", () => screenFooter.ChildrenOfType<ScreenFooterButton>().First().Text.ToString(), () => Is.EqualTo("Button One"));
@@ -40,7 +42,7 @@ namespace osu.Game.Tests.Visual.Navigation
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(() => [new ScreenFooterButton { Text = "Button Two" }]),
+                    Value = ScreenFooterContent.Argon(colourProvider, () => [new ScreenFooterButton { Text = "Button Two" }]),
                 },
             });
             AddUntilStep("button two shown", () => screenFooter.ChildrenOfType<ScreenFooterButton>().First().Text.ToString(), () => Is.EqualTo("Button Two"));
@@ -58,14 +60,14 @@ namespace osu.Game.Tests.Visual.Navigation
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(() => [new ScreenFooterButton { Text = "Button One" }]),
+                    Value = ScreenFooterContent.Argon(colourProvider, () => [new ScreenFooterButton { Text = "Button One" }]),
                 },
             });
             AddUntilStep("button one shown", () => screenFooter.ChildrenOfType<ScreenFooterButton>().First().Text.ToString(), () => Is.EqualTo("Button One"));
 
             AddStep("change button", () =>
             {
-                testScreen.FooterContent.Value = ScreenFooterContent.Argon(() => [new ScreenFooterButton { Text = "Button Two" }]);
+                testScreen.FooterContent.Value = ScreenFooterContent.Argon(colourProvider, () => [new ScreenFooterButton { Text = "Button Two" }]);
             });
             AddUntilStep("button two shown", () => screenFooter.ChildrenOfType<ScreenFooterButton>().First().Text.ToString(), () => Is.EqualTo("Button Two"));
 
@@ -124,7 +126,7 @@ namespace osu.Game.Tests.Visual.Navigation
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(() => [new ScreenFooterButton { Text = "Button One" }]),
+                    Value = ScreenFooterContent.Argon(colourProvider, () => [new ScreenFooterButton { Text = "Button One" }]),
                 },
             });
             AddUntilStep("button one shown", () => screenFooter.ChildrenOfType<ScreenFooterButton>().First().Text.ToString(), () => Is.EqualTo("Button One"));
@@ -133,7 +135,7 @@ namespace osu.Game.Tests.Visual.Navigation
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(() => [new ScreenFooterButton { Text = "Button Two" }]),
+                    Value = ScreenFooterContent.Argon(colourProvider, () => [new ScreenFooterButton { Text = "Button Two" }]),
                 },
             });
             AddUntilStep("button two shown", () => screenFooter.ChildrenOfType<ScreenFooterButton>().First().Text.ToString(), () => Is.EqualTo("Button Two"));
@@ -159,7 +161,7 @@ namespace osu.Game.Tests.Visual.Navigation
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(() => [new ScreenFooterButton { Text = "Button One" }]),
+                    Value = ScreenFooterContent.Argon(colourProvider, () => [new ScreenFooterButton { Text = "Button One" }]),
                 },
             });
             AddUntilStep("button one shown", () => screenFooter.ChildrenOfType<ScreenFooterButton>().First().Text.ToString(), () => Is.EqualTo("Button One"));
@@ -168,7 +170,7 @@ namespace osu.Game.Tests.Visual.Navigation
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(() => [new ScreenFooterButton { Text = "Button Two" }]),
+                    Value = ScreenFooterContent.Argon(colourProvider, () => [new ScreenFooterButton { Text = "Button Two" }]),
                 },
             });
             AddUntilStep("button two shown", () => screenFooter.ChildrenOfType<ScreenFooterButton>().First().Text.ToString(), () => Is.EqualTo("Button Two"));
@@ -190,7 +192,7 @@ namespace osu.Game.Tests.Visual.Navigation
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(() => [new ScreenFooterButton { Text = "Button One" }]),
+                    Value = ScreenFooterContent.Argon(colourProvider, () => [new ScreenFooterButton { Text = "Button One" }]),
                 },
             });
             AddUntilStep("button one shown", () => screenFooter.ChildrenOfType<ScreenFooterButton>().First().Text.ToString(), () => Is.EqualTo("Button One"));
@@ -199,7 +201,7 @@ namespace osu.Game.Tests.Visual.Navigation
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(() => [new ScreenFooterButton { Text = "Button One" }]),
+                    Value = ScreenFooterContent.Argon(colourProvider, () => [new ScreenFooterButton { Text = "Button One" }]),
                 },
             });
             AddUntilStep("button one shown", () => screenFooter.ChildrenOfType<ScreenFooterButton>().First().Text.ToString(), () => Is.EqualTo("Button One"));
@@ -209,7 +211,7 @@ namespace osu.Game.Tests.Visual.Navigation
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(() => [new ScreenFooterButton { Text = "Button Two" }]),
+                    Value = ScreenFooterContent.Argon(colourProvider, () => [new ScreenFooterButton { Text = "Button Two" }]),
                 },
             }));
             AddWaitStep("wait for potential screen load", 5);
@@ -236,7 +238,7 @@ namespace osu.Game.Tests.Visual.Navigation
                     Overlay = overlay,
                     FooterContent =
                     {
-                        Value = ScreenFooterContent.Argon(() =>
+                        Value = ScreenFooterContent.Argon(colourProvider, () =>
                         [
                             new ScreenFooterButton(overlay)
                             {
@@ -275,7 +277,7 @@ namespace osu.Game.Tests.Visual.Navigation
                     Overlay = overlay = new TestShearedOverlayContainer(),
                     FooterContent =
                     {
-                        Value = ScreenFooterContent.Argon(() =>
+                        Value = ScreenFooterContent.Argon(colourProvider, () =>
                         [
                             new ScreenFooterButton(overlay)
                             {
@@ -309,7 +311,7 @@ namespace osu.Game.Tests.Visual.Navigation
             {
                 FooterContent =
                 {
-                    Value = ScreenFooterContent.Argon(null, () =>
+                    Value = ScreenFooterContent.Argon(colourProvider, null, () =>
                     [
                         new ShearedButton
                         {
@@ -321,7 +323,7 @@ namespace osu.Game.Tests.Visual.Navigation
                                 {
                                     FooterContent =
                                     {
-                                        Value = ScreenFooterContent.Argon(null, () =>
+                                        Value = ScreenFooterContent.Argon(colourProvider, null, () =>
                                         [
                                             new ShearedButton
                                             {
@@ -371,14 +373,14 @@ namespace osu.Game.Tests.Visual.Navigation
             private IDisposable? overlayRegistration;
 
             [Cached]
-            private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Blue);
+            public readonly OverlayColourProvider ColourProvider = new OverlayColourProvider(OverlayColourScheme.Blue);
 
             [Resolved]
             private IOverlayManager? overlayManager { get; set; }
 
             public TestScreen()
             {
-                FooterContent.Value = ScreenFooterContent.Argon();
+                FooterContent.Value = ScreenFooterContent.Argon(ColourProvider);
             }
 
             [BackgroundDependencyLoader]

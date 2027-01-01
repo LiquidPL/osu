@@ -65,6 +65,9 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
         [Resolved]
         private OsuColour colours { get; set; } = null!;
 
+        [Cached]
+        private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Plum);
+
         [Resolved]
         private MultiplayerClient client { get; set; } = null!;
 
@@ -108,7 +111,6 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
         public ScreenQueue(MatchmakingPoolType poolType)
         {
             this.poolType = poolType;
-            FooterContent.Value = ScreenFooterContent.Argon();
         }
 
         [BackgroundDependencyLoader]
@@ -118,6 +120,8 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
             matchFoundSample = audio.Samples.Get(@"Multiplayer/Matchmaking/match-found");
 
             LinkFlowContainer experimentalText;
+
+            FooterContent.Value = ScreenFooterContent.Argon(colourProvider);
 
             InternalChild = new ScaleRestrainingContainer
             {

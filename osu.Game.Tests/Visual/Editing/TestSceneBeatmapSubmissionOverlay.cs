@@ -43,7 +43,7 @@ namespace osu.Game.Tests.Visual.Editing
 
             public TestBeatmapSubmissionOverlayScreen()
             {
-                FooterContent.Value = ScreenFooterContent.Argon();
+                FooterContent.Value = ScreenFooterContent.Argon(colourProvider);
             }
 
             [BackgroundDependencyLoader]

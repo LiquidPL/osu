@@ -78,7 +78,7 @@ namespace osu.Game.Screens.Footer
             {
                 ((Bindable<ScreenFooterContent>)footerContent).Value = ScreenFooterContent.Legacy(showBackButton: true);
 
-                Footer.SetButtons([], [], Direction.Vertical);
+                Footer.SetButtons([], [], null, Direction.Vertical);
                 Footer.Hide();
                 return;
             }
@@ -109,13 +109,13 @@ namespace osu.Game.Screens.Footer
             switch (content.Mode)
             {
                 case ScreenFooterContent.FooterMode.None:
-                    Footer.SetButtons([], [], Direction.Vertical);
+                    Footer.SetButtons([], [], null, Direction.Vertical);
                     Footer.Hide();
                     BackButton.Hide();
                     break;
 
                 case ScreenFooterContent.FooterMode.Legacy:
-                    Footer.SetButtons([], [], Direction.Vertical);
+                    Footer.SetButtons([], [], null, Direction.Vertical);
                     Footer.Hide();
                     BackButton.State.Value = content.BackButton ? Visibility.Visible : Visibility.Hidden;
                     break;
@@ -144,7 +144,7 @@ namespace osu.Game.Screens.Footer
                     else
                     {
                         // ensure the current buttons are immediately disabled on screen change (so they can't be pressed).
-                        Footer.SetButtons([], [], direction);
+                        Footer.SetButtons([], [], null, direction);
 
                         osuScreen.OnLoadComplete += _ => updateFooterButtons(osuScreen, direction);
                     }
@@ -167,7 +167,7 @@ namespace osu.Game.Screens.Footer
                 osuScreen.LoadComponentsAgainstScreenDependencies(leftButtons);
                 osuScreen.LoadComponentsAgainstScreenDependencies(rightButtons);
 
-                Footer.SetButtons(leftButtons, rightButtons, direction);
+                Footer.SetButtons(leftButtons, rightButtons, content.ColourProvider, direction);
                 Footer.Show();
             }
         }

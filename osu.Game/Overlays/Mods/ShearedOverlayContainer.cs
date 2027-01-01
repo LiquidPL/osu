@@ -2,6 +2,7 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
+using System.Collections.Generic;
 using osu.Framework.Allocation;
 using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Graphics;
@@ -109,6 +110,8 @@ namespace osu.Game.Overlays.Mods
         /// </summary>
         /// <returns>Whether the back button should not close the overlay.</returns>
         public virtual bool OnBackButton() => false;
+
+        internal void LoadComponentsAgainstOverlayDependencies(IEnumerable<Drawable> components) => LoadComponents(components);
 
         protected override bool OnClick(ClickEvent e)
         {

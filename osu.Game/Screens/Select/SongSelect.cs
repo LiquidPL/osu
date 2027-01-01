@@ -176,7 +176,7 @@ namespace osu.Game.Screens.Select
 
         protected SongSelect()
         {
-            FooterContent.Value = ScreenFooterContent.Argon(leftButtons: CreateFooterButtons);
+            FooterContent.Value = ScreenFooterContent.Argon(colourProvider, leftButtons: CreateFooterButtons);
         }
 
         [BackgroundDependencyLoader]
@@ -391,7 +391,13 @@ namespace osu.Game.Screens.Select
             new FooterButtonOptions
             {
                 Hotkey = GlobalAction.ToggleBeatmapOptions,
-            }
+            },
+            new ScreenFooterButton
+            {
+                Text = "Test Button",
+                Icon = OsuIcon.Add,
+                Action = () => { },
+            },
         };
 
         protected override void LoadComplete()

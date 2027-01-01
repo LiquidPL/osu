@@ -1126,7 +1126,7 @@ namespace osu.Game.Tests.Visual.UserInterface
 
             public TestModSelectOverlayScreen()
             {
-                FooterContent.Value = ScreenFooterContent.Argon();
+                FooterContent.Value = ScreenFooterContent.Argon(colourProvider);
             }
 
             [BackgroundDependencyLoader]

@@ -286,6 +286,7 @@ namespace osu.Game.Screens.OnlinePlay.DailyChallenge
             });
 
             FooterContent.Value = ScreenFooterContent.Argon(
+                colourProvider,
                 leftButtons: () =>
                 {
                     var footerButtonMods = new FooterButtonMods(userModsSelectOverlay)

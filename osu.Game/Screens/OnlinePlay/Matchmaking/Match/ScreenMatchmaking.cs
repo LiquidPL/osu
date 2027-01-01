@@ -117,7 +117,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Match
                 Alpha = 0
             };
 
-            FooterContent.Value = ScreenFooterContent.Argon(() =>
+            FooterContent.Value = ScreenFooterContent.Argon(colourProvider, () =>
             [
                 new HistoryFooterButton(this.room)
             ]);

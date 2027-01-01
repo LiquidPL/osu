@@ -19,6 +19,7 @@ using osu.Game.Input.Bindings;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Mods;
 using osu.Game.Screens.Menu;
+using osu.Game.Tests.Visual;
 using osuTK;
 
 namespace osu.Game.Screens.Footer
@@ -71,8 +72,23 @@ namespace osu.Game.Screens.Footer
         // It needs to update on screen switch.
         //
         // For now it's locked to Blue to match song select (the most prominent usage).
-        [Cached]
-        private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Blue);
+
+        /// <summary>
+        /// The colour provider being currently used to style the footer.
+        /// </summary>
+        // [Cached]
+        // private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Blue);
+
+        /// <summary>
+        /// The hue of the <see cref="OverlayColourProvider"/> for the currently shown
+        /// <see cref="OsuScreen"/>.
+        /// </summary>
+        /// <remarks>
+        /// This can be different from the one in <see cref="colourProvider"/> (specifically
+        /// when an overlay is currently being shown.
+        /// </remarks>
+        // private Color4 currentScreenColour = new OverlayColourProvider(OverlayColourScheme.Blue).Background5;
+        private int currentScreenHue = OverlayColourScheme.Blue.GetHue();
 
         public ScreenFooter(InputReceptor? receptor = null)
         {
@@ -103,8 +119,9 @@ namespace osu.Game.Screens.Footer
             {
                 background = new Box
                 {
+                    Name = "Footer background",
                     RelativeSizeAxes = Axes.Both,
-                    Colour = colourProvider.Background5
+                    // Colour = currentScreenColour,
                 },
                 new GridContainer
                 {
@@ -153,12 +170,22 @@ namespace osu.Game.Screens.Footer
                     AutoSizeAxes = Axes.Both,
                     Padding = new MarginPadding { Right = OsuGame.SCREEN_EDGE_MARGIN },
                 },
-                BackButton = new ScreenBackButton
+                new DependencyProvidingContainer
                 {
-                    Margin = new MarginPadding { Bottom = OsuGame.SCREEN_EDGE_MARGIN, Left = OsuGame.SCREEN_EDGE_MARGIN },
+                    AutoSizeAxes = Axes.Both,
                     Anchor = Anchor.BottomLeft,
                     Origin = Anchor.BottomLeft,
-                    Action = onBackPressed,
+                    CachedDependencies = new (Type, object)[]
+                    {
+                        (typeof(OverlayColourProvider), new OverlayColourProvider(OverlayColourScheme.Blue)),
+                    },
+                    Child = BackButton = new ScreenBackButton
+                    {
+                        Margin = new MarginPadding { Bottom = OsuGame.SCREEN_EDGE_MARGIN, Left = OsuGame.SCREEN_EDGE_MARGIN },
+                        Anchor = Anchor.BottomLeft,
+                        Origin = Anchor.BottomLeft,
+                        Action = onBackPressed,
+                    },
                 },
                 hiddenLeftButtonsContainer = new FillFlowContainer<ScreenFooterButton>
                 {
@@ -231,12 +258,15 @@ namespace osu.Game.Screens.Footer
                 .FadeOut();
         }
 
-        public void SetButtons(IReadOnlyList<ScreenFooterButton> leftButtons, IReadOnlyList<ShearedButton> rightButtons, Direction direction)
+        public void SetButtons(IReadOnlyList<ScreenFooterButton> leftButtons, IReadOnlyList<ShearedButton> rightButtons, OverlayColourProvider? colourProvider, Direction direction)
         {
             overlays.Clear();
 
             this.HidePopover();
             clearActiveOverlayContainer();
+
+            if (colourProvider != null)
+                updateColourScheme(currentScreenHue = colourProvider.Hue);
 
             var oldLeftButtons = leftButtonsFlow.ToArray();
 
@@ -386,7 +416,10 @@ namespace osu.Game.Screens.Footer
             var content = overlayContent;
 
             if (content != null)
+            {
+                overlay.LoadComponentsAgainstOverlayDependencies([content]);
                 overlayContentContainer.Child = content;
+            }
 
             if (temporarilyHiddenLeftButtons.Count > 0)
                 this.Delay(60).Schedule(() => content?.Show());
@@ -423,7 +456,7 @@ namespace osu.Game.Screens.Footer
                 makeButtonAppearFromBottom(button, 0);
             }
 
-            updateColourScheme(OverlayColourScheme.Aquamarine.GetHue());
+            updateColourScheme(currentScreenHue);
 
             autosizeRestoreDelegate = Scheduler.AddDelayed(() =>
             {
@@ -438,9 +471,9 @@ namespace osu.Game.Screens.Footer
 
         private void updateColourScheme(int hue)
         {
-            colourProvider.ChangeColourScheme(hue);
+            // colourProvider.ChangeColourScheme(hue);
 
-            background.FadeColour(colourProvider.Background5, 150, Easing.OutQuint);
+            background.FadeColour(new OverlayColourProvider(hue).Background5, 150, Easing.OutQuint);
 
             foreach (var button in leftButtonsFlow)
                 button.UpdateDisplay();
